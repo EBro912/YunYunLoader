@@ -27,13 +27,29 @@ namespace YunYunLoader.Patches
             }
         }
 
-        private static void SetClip(AudioSource source, AudioClip clip, SoundMediator self)
+        // modded songs play the full track and the source loops from 0, so jump back to the preview point after each wrap
+        static void Postfix(AudioSource? ___m_SongSource, string? ___m_PlayCurrent)
+        {
+            if (___m_SongSource == null || ___m_SongSource.clip == null || !___m_SongSource.isPlaying || string.IsNullOrEmpty(___m_PlayCurrent))
+                return;
+
+            if (Plugin.ModdedSongs.TryGetValue(___m_PlayCurrent, out ModdedScoreData result)
+                && result.PreviewTime > 0f
+                && result.PreviewTime < ___m_SongSource.clip.length
+                && ___m_SongSource.time < result.PreviewTime)
+            {
+                ___m_SongSource.time = result.PreviewTime;
+            }
+        }
+
+        private static void SetClip(AudioSource source, AudioClip? clip, SoundMediator self)
         {
             if (!(AccessTools.Field(typeof(SoundMediator), "m_PlayCurrent").GetValue(self) is string current))
             {
                 // if we can't get the current song, mirror original behavior
                 source.clip = clip;
-                source.time = 0f;
+                if (clip != null)
+                    source.time = 0f;
                 return;
             }
 
@@ -48,8 +64,10 @@ namespace YunYunLoader.Patches
             else
             {
                 // if the song is not modded, use the original
+                // the fade out also passes through here with a null clip, which can't be seeked
                 source.clip = clip;
-                source.time = 0f;
+                if (clip != null)
+                    source.time = 0f;
             }
         }
     }
