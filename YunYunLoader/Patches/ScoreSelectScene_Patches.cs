@@ -1,5 +1,6 @@
 ﻿using App;
 using App.Data;
+using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using System;
 using System.Collections;
@@ -10,13 +11,20 @@ namespace YunYunLoader.Patches
     [HarmonyPatch(typeof(ScoreSelectScene), "CollectData")]
     internal class ScoreSelectScene_CollectData
     {
-        // reimplementation of ScoreSelectScene.CollectData
-        // all members are private so we have to use reflection in order to recreate the functionality
-        private static void Postfix(ScoreSelectScene __instance)
+        private static void Postfix(ScoreSelectScene __instance, ref UniTask __result)
         {
+            __result = CollectWithModdedSongs(__instance, __result);
+        }
+
+        private static async UniTask CollectWithModdedSongs(ScoreSelectScene instance, UniTask original)
+        {
+            await original;
+
+            // reimplementation of ScoreSelectScene.CollectData
+            // all members are private so we have to use reflection in order to recreate the functionality
             FieldInfo field = AccessTools.Field(typeof(ScoreSelectScene), "m_Data");
             // we have to work with generic dictionaries here as harmony fusses over specifics
-            IDictionary dict = (IDictionary)field.GetValue(__instance);
+            IDictionary dict = (IDictionary)field.GetValue(instance);
 
             // local ScoreData class is private
             Type scoreDataType = AccessTools.TypeByName("App.ScoreSelectScene+ScoreData");
@@ -24,7 +32,7 @@ namespace YunYunLoader.Patches
             foreach (ModdedScoreData data in Plugin.ModdedSongs.Values)
             {
                 object? newScoreData;
-                
+
                 if (data.ID is null)
                     continue;
 
@@ -38,10 +46,10 @@ namespace YunYunLoader.Patches
                     // if there is already a modded entry in the game's dictionary, just reuse it
                     newScoreData = dict[data.ID];
                 }
-                
+
                 // mark the level as unlocked
                 AccessTools.Field(scoreDataType, "Locked").SetValue(newScoreData, false);
-                
+
                 // build our fake ScoreInfo data
                 FieldInfo infosField = AccessTools.Field(scoreDataType, "Infos");
                 if (!(infosField.GetValue(newScoreData) is IDictionary infos))
@@ -50,7 +58,7 @@ namespace YunYunLoader.Patches
                     continue;
                 }
                 foreach (ModdedLevelData d in data.Levels!)
-                    infos.Add((ScoreLevel)d.Data!.Level, new ScoreInfo { Id = d.ID, MusicName = data.ID, Level = d.Data!.Level, Timestamp = -1 });
+                    infos[(ScoreLevel)d.Data!.Level] = new ScoreInfo { Id = d.ID, MusicName = data.ID, Level = d.Data!.Level, Timestamp = -1 };
                 infosField.SetValue(newScoreData, infos);
 
                 // build our fake ScoreLevelData data
@@ -61,14 +69,14 @@ namespace YunYunLoader.Patches
                     continue;
                 }
                 foreach (ModdedLevelData d in data.Levels!)
-                    levels.Add((ScoreLevel)d.Data!.Level, new ScoreLevelData { Level = (ScoreLevel)d.Data!.Level, Difficulty = d.Difficulty, MusicID = data.ID, Name = d.ID, TAG = "MOD", Group = ScoreGroup.Normal, Order = 0});
+                    levels[(ScoreLevel)d.Data!.Level] = new ScoreLevelData { Level = (ScoreLevel)d.Data!.Level, Difficulty = d.Difficulty, MusicID = data.ID, Name = d.ID, TAG = "MOD", Group = ScoreGroup.Normal, Order = 0 };
                 levelsField.SetValue(newScoreData, levels);
 
                 // add the result
                 dict[data.ID] = newScoreData;
             }
             // update the field with our modified dictionary
-            field.SetValue(__instance, dict);
+            field.SetValue(instance, dict);
         }
     }
 
