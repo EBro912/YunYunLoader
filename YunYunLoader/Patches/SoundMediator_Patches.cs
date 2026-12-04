@@ -33,6 +33,7 @@ namespace YunYunLoader.Patches
             {
                 // if we can't get the current song, mirror original behavior
                 source.clip = clip;
+                source.time = 0f;
                 return;
             }
 
@@ -41,12 +42,14 @@ namespace YunYunLoader.Patches
                 if (result.ID != null && Plugin.LoadedAudioClips.TryGetValue(result.ID, out AudioClip c))
                 {
                     source.clip = c;
+                    source.time = (result.PreviewTime > 0f && result.PreviewTime < c.length) ? result.PreviewTime : 0f;
                 }
             }
             else
             {
                 // if the song is not modded, use the original
                 source.clip = clip;
+                source.time = 0f;
             }
         }
     }
