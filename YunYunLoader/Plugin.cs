@@ -1,6 +1,7 @@
 ﻿using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -238,7 +239,8 @@ namespace YunYunLoader
 
         private static async UniTask<AudioClip?> LoadOggAsync(string path)
         {
-            string uri = Utility.ConvertToWWWFormat(path);
+            // Uri.AbsoluteUri escapes spaces, #, %, and Unicode; UnityWebRequest also treats unescaped '+' as a space
+            string uri = new Uri(Path.GetFullPath(path)).AbsoluteUri.Replace("+", "%2B");
             using UnityWebRequest www = UnityWebRequestMultimedia.GetAudioClip(uri, AudioType.OGGVORBIS);
             var operation = www.SendWebRequest();
             while (!operation.isDone)
@@ -255,7 +257,7 @@ namespace YunYunLoader
         
         private static async UniTask<Texture2D?> LoadTextureAsync(string path)
         {
-            string uri = Utility.ConvertToWWWFormat(path);
+            string uri = new Uri(Path.GetFullPath(path)).AbsoluteUri.Replace("+", "%2B");
             using UnityWebRequest www = UnityWebRequestTexture.GetTexture(uri);
             var operation = www.SendWebRequest();
             while (!operation.isDone)
