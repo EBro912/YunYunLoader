@@ -14,6 +14,7 @@ namespace YunYunLoader
         public string? Lyricist;
         public string? Composer;
         public string? Arranger;
+        public float PreviewTime = 0f;
         public List<ModdedLevelData>? Levels;
 #pragma warning restore CS0649 // Field is never assigned to, and will always have its default value
     }

@@ -3,7 +3,9 @@ using App.Data;
 using App.Flags;
 using App.Score;
 using Cysharp.Threading.Tasks;
+using GameStateStructure;
 using HarmonyLib;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -19,8 +21,14 @@ namespace YunYunLoader.Patches
 
         private static MethodBase TargetMethod() => AccessTools.Method(sceneType, "PlayResult");
 
+        // identifies the modded result that currently owns Plugin.IsModdedSongResult, null when there is none
+        private static object? ActiveResult;
+
         private static void Prefix(object __instance)
         {
+            // a new result always replaces whatever came before it
+            EndModdedResult(ActiveResult);
+
             ScoreDataSet? data = dataProp.GetValue(__instance) as ScoreDataSet;
             string? musicId = data?.LevelData?.MusicID;
             Plugin.IsModdedSongResult = musicId != null && Plugin.ModdedSongs.ContainsKey(musicId);
@@ -29,16 +37,26 @@ namespace YunYunLoader.Patches
                 // these fields are hard to patch so we can just keep track of them ourselves
                 Plugin.SavedIsPlayedPost = SaveData.Global.IsPlayedPost;
                 Plugin.SavedIsRankingEntry = SaveData.Global.IsRankingEntry;
+
+                object result = new object();
+                ActiveResult = result;
+
+                // PlayResult waits on the player forever, so it never finishes if the scene is torn down underneath it
+                // (exit to title or load from the header menu, or a reboot from the game's error handler)
+                // the scene's context is disposed on every way out, so end the modded result there as well
+                // otherwise the guards below would keep blocking story flags and parameters for the rest of the session
+                Action end = () => EndModdedResult(result);
+                (__instance as GameState)?.Context?.Manage(end);
             }
         }
 
         private static void Postfix(ref UniTask __result)
         {
             if (Plugin.IsModdedSongResult)
-                __result = WrapAndCleanup(__result);
+                __result = WrapAndCleanup(__result, ActiveResult);
         }
 
-        private static async UniTask WrapAndCleanup(UniTask original)
+        private static async UniTask WrapAndCleanup(UniTask original, object? result)
         {
             try
             {
@@ -46,11 +64,20 @@ namespace YunYunLoader.Patches
             }
             finally
             {
-                // restore the pre-modded state after finishing
-                SaveData.Global.IsPlayedPost = Plugin.SavedIsPlayedPost;
-                SaveData.Global.IsRankingEntry = Plugin.SavedIsRankingEntry;
-                Plugin.IsModdedSongResult = false;
+                EndModdedResult(result);
             }
+        }
+
+        // restore the pre-modded state, only the result that is still active may do this so a stale one can't end a newer one
+        private static void EndModdedResult(object? result)
+        {
+            if (result == null || !ReferenceEquals(ActiveResult, result))
+                return;
+
+            ActiveResult = null;
+            Plugin.IsModdedSongResult = false;
+            SaveData.Global.IsPlayedPost = Plugin.SavedIsPlayedPost;
+            SaveData.Global.IsRankingEntry = Plugin.SavedIsRankingEntry;
         }
     }
 
