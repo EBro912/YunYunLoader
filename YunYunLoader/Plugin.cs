@@ -19,7 +19,7 @@ using Newtonsoft.Json;
 
 namespace YunYunLoader
 {
-    [BepInPlugin("YunYunLoader", "YunYunLoader", "1.4.0")]
+    [BepInPlugin("YunYunLoader", "YunYunLoader", "1.5.0")]
     public class Plugin : BaseUnityPlugin
     {
         private readonly Harmony Harmony = new Harmony("YunYunLoader");
@@ -363,6 +363,39 @@ namespace YunYunLoader
                 return null;
             }
 
+            // load the charts before the audio so a song with nothing playable fails before anything is registered
+            foreach (ModdedLevelData l in data.Levels!)
+            {
+                ScoreData? score;
+                try
+                {
+                    string json = await File.ReadAllTextAsync(dir + "\\" + l.Path);
+                    score = JsonConvert.DeserializeObject<ScoreData>(json);
+                }
+                catch
+                {
+                    Log.LogError("Failed to parse song data " + l.Path + " in " + dir);
+                    continue;
+                }
+
+                if (score == null)
+                {
+                    Log.LogError("Failed to parse song data " + l.Path + " in " + dir);
+                    continue;
+                }
+
+                l.ID = Path.GetFileNameWithoutExtension(l.Path);
+                l.Data = score;
+            }
+
+            // a level without chart data would throw when song select or the game reads it, so drop it and keep the rest
+            data.Levels.RemoveAll(l => l.Data is null);
+            if (data.Levels.Count == 0)
+            {
+                Log.LogError("No playable levels in " + dir + ", skipping!");
+                return null;
+            }
+
             AudioClip? clip = await LoadOggAsync(dir + "\\" + data.Audio);
             if (clip is null)
                 return null;
@@ -387,29 +420,6 @@ namespace YunYunLoader
             if (!LoadedAudioClips.TryAdd(data.ID, clip))
             {
                 Log.LogWarning(data.ID + " already has a loaded audio, skipping!");
-            }
-            foreach (ModdedLevelData l in data.Levels!)
-            {
-                ScoreData? score;
-                try
-                {
-                    string json = await File.ReadAllTextAsync(dir + "\\" + l.Path);
-                    score = JsonConvert.DeserializeObject<ScoreData>(json);
-                }
-                catch
-                {
-                    Log.LogError("Failed to parse song data " + l.Path + " in " + dir);
-                    continue;
-                }
-
-                if (score == null)
-                {
-                    Log.LogError("Failed to parse song data " + l.Path + " in " + dir);
-                    continue;
-                }
-
-                l.ID = Path.GetFileNameWithoutExtension(l.Path);
-                l.Data = score;
             }
             ModdedSongs[data.ID] = data;
             return data.ID;

@@ -20,8 +20,17 @@ namespace YunYunLoader.Patches
         {
             await original;
             // pick up any songs added, changed, or removed since song select was last opened
-            // use the games own loading indicator to prevent input and avoid undefined menu behaviour while loading
-            await Plugin.SyncCustomSongs().ConnectUI();
+            // use the games own loading indicator to prevent input and avoid undefined menu behavior while loading
+            try
+            {
+                await Plugin.SyncCustomSongs().ConnectUI();
+            }
+            catch (Exception e) when (!(e is OperationCanceledException))
+            {
+                // the game only expects a cancellation out of CollectData, anything else would leave the desktop stuck in song mode
+                // carry on with whatever is already loaded, songs that were mid-sync get picked up again on the next open
+                Plugin.Log.LogError("Failed to sync custom songs, using the songs that are already loaded: " + e);
+            }
 
             // reimplementation of ScoreSelectScene.CollectData
             // all members are private so we have to use reflection in order to recreate the functionality

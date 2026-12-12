@@ -11,7 +11,7 @@ After downloading and installing BepInEx, it is recommended to run the game at l
 After running the game again, the mod should load. If you would like a console alongside the game to view mod and Unity log output to confirm that the mod is loaded, head to `BepInEx/config/BepInEx.cfg` and set `Enabled = true` under `[Logging.Console]`.
 
 ## Using Custom Songs
-After launching the game with the mod once, the mod will generate a `Songs` folder in the game's root folder. You should place all of your custom songs in this folder, with each song and its relevant files in its own sub-folder. If you add or remove songs from this folder while the game is running, you will need to relaunch the game in order for the changes to take effect.
+After launching the game with the mod once, the mod will generate a `Songs` folder in the game's root folder. You should place all of your custom songs in this folder, with each song and its relevant files in its own sub-folder. If you add, change, or remove songs in this folder while the game is running, the changes are picked up the next time you open the song list. If a song doesn't show up, you can also use the **Reload Mods** button in the Help menu to reload every song manually.
 
 YunYunLoader also supports loading mods from `.zip` files. They can be placed in the `Songs` folder alongside any other modded songs, and must have the same file structure as a folder driven mod. These will be extracted at load time to your computer's `temp` directory and loaded like any other modded song.
 

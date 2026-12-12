@@ -19,27 +19,29 @@ namespace YunYunLoader.Patches
             // UIHelp/Contents/TitleCharaSet/DefaultChara/YunYun/Frame/TitleYunYun
 
             // DefaultChara/YunYun/TitleYunYun
-            Transform defaultChara = __instance.transform.parent.parent;
+            Transform? defaultChara = __instance.transform.parent?.parent;
+            if (defaultChara == null)
+                return;
+
+            // scaffold upward in the tree to find the Contents parent
+            // the title UIs all have one, it's usually only 1-2 away but the layout differs between them
+            // TitleYunYun is also used by story cutscene layouts, which have no Contents at all
+            // therefore we also stop at the root to prevent an infinite loop
+            Transform? contents = defaultChara.parent;
+            while (contents != null && contents.name != "Contents")
+                contents = contents.parent;
+
+            // not a title UI, so there's nothing to add a watermark to
+            if (contents == null)
+                return;
+
             // DefaultChara/TextFrame/Text
-            Transform text = defaultChara.GetChild(1).GetChild(0);
-            if (text == null)
+            if (defaultChara.childCount < 2 || defaultChara.GetChild(1).childCount < 1)
             {
                 Plugin.Log.LogError("Failed to find DefaultChara/TextFrame/Text.");
                 return;
             }
-
-            // scaffold upward in the tree to find the Contents parent
-            // the layout is different depending on the UI, but Contents should always be there
-            // it's usually only 1-2 away but loop it just to be safe
-            Transform? contents = defaultChara.parent;
-            while (contents?.name != "Contents") 
-                contents = contents?.parent;
-            
-            if (contents == null)
-            {
-                Plugin.Log.LogError("Failed to find Contents parent.");
-                return;
-            }
+            Transform text = defaultChara.GetChild(1).GetChild(0);
 
             GameObject watermark = Object.Instantiate(text.gameObject, contents);
             // we don't need localization for the watermark
@@ -47,7 +49,7 @@ namespace YunYunLoader.Patches
             if (b != null) Object.Destroy(b);
             LocalizeStringEvent e = watermark.GetComponent<LocalizeStringEvent>();
             if (e != null) Object.Destroy(e);
-            watermark.GetComponent<Text>().text = "YunYunLoader v1.4.0";
+            watermark.GetComponent<Text>().text = "YunYunLoader v1.5.0";
             watermark.transform.position = new Vector3(2.925f, -1.85f, 100f);
         }
     }
