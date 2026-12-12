@@ -363,6 +363,14 @@ namespace YunYunLoader
                 return null;
             }
 
+            // a custom song that reuses a base game ID would replace that song's charts and text,
+            // and the base song's results would count as modded, which blocks its story flags
+            if (IsBaseGameSong(data.ID))
+            {
+                Log.LogError("Song ID " + data.ID + " in " + dir + " is already used by a base game song, skipping! Change the ID in song.json.");
+                return null;
+            }
+
             // load the charts before the audio so a song with nothing playable fails before anything is registered
             foreach (ModdedLevelData l in data.Levels!)
             {
@@ -384,7 +392,16 @@ namespace YunYunLoader
                     continue;
                 }
 
-                l.ID = Path.GetFileNameWithoutExtension(l.Path);
+                // the level ID keys the editor credit text and the leaderboard lookup, so it has to be unique across every song
+                // the chart's file name isn't (most songs have a level1.json), so build it from the song ID like the base game does
+                string levelId = data.ID + "_LV" + score.Level;
+                if (IsBaseGameScore(levelId))
+                {
+                    Log.LogError("Level ID " + levelId + " for " + l.Path + " in " + dir + " is already used by a base game chart, skipping! Change the song ID in song.json.");
+                    continue;
+                }
+
+                l.ID = levelId;
                 l.Data = score;
             }
 
@@ -423,6 +440,49 @@ namespace YunYunLoader
             }
             ModdedSongs[data.ID] = data;
             return data.ID;
+        }
+
+        // song and chart IDs used by the base game, read once from the game's master data
+        // this also covers the songs that are in the data but not in the song list (yet)
+        private static HashSet<string>? BaseGameSongIds;
+        private static HashSet<string>? BaseGameScoreIds;
+
+        private static void LoadBaseGameIds()
+        {
+            if (BaseGameSongIds != null && BaseGameScoreIds != null)
+                return;
+
+            BaseGameSongIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            BaseGameScoreIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                // read it the same way DataStorage.Init does, the game's own copy may not be bound yet when we first load
+                string json = Resources.Load<TextAsset>("YunYun/data").text;
+                foreach (App.Data.ScoreLevelData level in JsonUtility.FromJson<MasterData>(json).Data.ScoreLevelData)
+                {
+                    if (!string.IsNullOrEmpty(level.MusicID))
+                        BaseGameSongIds.Add(level.MusicID);
+                    if (!string.IsNullOrEmpty(level.Name))
+                        BaseGameScoreIds.Add(level.Name);
+                }
+            }
+            catch (Exception e)
+            {
+                // don't block every custom song over this, the checks just can't run
+                Log.LogWarning("Failed to read the base game song data, custom song IDs can't be checked against it: " + e.Message);
+            }
+        }
+
+        private static bool IsBaseGameSong(string id)
+        {
+            LoadBaseGameIds();
+            return BaseGameSongIds!.Contains(id);
+        }
+
+        private static bool IsBaseGameScore(string id)
+        {
+            LoadBaseGameIds();
+            return BaseGameScoreIds!.Contains(id);
         }
 
         internal static void PopulateScoreDataTable(StringTable? table)
