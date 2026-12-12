@@ -74,14 +74,21 @@ namespace YunYunLoader.Patches
 
     // prevent attempts to unload modded resources, ours are loaded via UnityWebRequest so they aren't a Resource
     // prevents an error in the logs
+    // also destroys clips that were still previewing when they were unloaded
     [HarmonyPatch(typeof(Resources), nameof(Resources.UnloadAsset))]
     internal class Resources_UnloadAsset
     {
         private static bool Prefix(Object assetToUnload)
         {
-            if (assetToUnload is AudioClip clip && Plugin.LoadedAudioClips.ContainsValue(clip))
+            if (!(assetToUnload is AudioClip clip))
+                return true;
+
+            if (Plugin.ClipsPendingDestroy.Remove(clip))
+            {
+                Object.Destroy(clip);
                 return false;
-            return true;
+            }
+            return !Plugin.LoadedAudioClips.ContainsValue(clip);
         }
     }
 }
